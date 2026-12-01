@@ -1,5 +1,6 @@
 import numpy as np
 
+from eval_framework.llm.base import BaseLLM
 from eval_framework.metrics.base import BaseMetric, MetricResult
 from eval_framework.shared.types import Loglikelihood
 from eval_framework.utils.helpers import count_bytes
@@ -8,7 +9,7 @@ from eval_framework.utils.helpers import count_bytes
 class AccuracyLoglikelihood(BaseMetric[Loglikelihood]):
     NAME = "Accuracy Loglikelihood"
 
-    def calculate(self, response: Loglikelihood) -> list[MetricResult]:
+    def calculate(self, response: Loglikelihood, *, judge: BaseLLM | None = None) -> list[MetricResult]:
         ground_truth_list = response.ground_truth_list
         completion_text = max(response.loglikelihoods, key=response.loglikelihoods.get)  # type: ignore[arg-type]
 
@@ -24,7 +25,7 @@ class AccuracyLoglikelihood(BaseMetric[Loglikelihood]):
 class AccuracyNormLoglikelihood(BaseMetric[Loglikelihood]):
     NAME = "Accuracy Normalized Loglikelihood"
 
-    def calculate(self, response: Loglikelihood) -> list[MetricResult]:
+    def calculate(self, response: Loglikelihood, *, judge: BaseLLM | None = None) -> list[MetricResult]:
         ground_truth_list = response.ground_truth_list
 
         output_len_normalized = {}
@@ -83,7 +84,7 @@ class AccuracyBayesianLoglikelihood(BaseMetric[Loglikelihood]):
 
         self.length_decay = 0.0 if denominator == 0 else numerator / denominator
 
-    def calculate(self, response: Loglikelihood) -> list[MetricResult]:
+    def calculate(self, response: Loglikelihood, *, judge: BaseLLM | None = None) -> list[MetricResult]:
         corrected_loglikelihoods = {
             completion: loglikelihood - self.length_decay * count_bytes(completion)
             for completion, loglikelihood in response.loglikelihoods.items()
@@ -100,7 +101,7 @@ class AccuracyBayesianLoglikelihood(BaseMetric[Loglikelihood]):
 
 
 class PartialEvalAccuracy(BaseMetric[Loglikelihood]):
-    """An accuracy metric for partial evaluation tasks, e.g. WinograndeCloze.
+    """An accuracy metric for partial evaluation tasks, e.g. Winogrande_AllenAI_EN_PartialEval.
 
     Here, for each item, we generate a pair of two samples, one for each option.
     We then calculate the accuracy of the model's completion for each option,
@@ -108,7 +109,7 @@ class PartialEvalAccuracy(BaseMetric[Loglikelihood]):
 
     NOTE: The current implementation relies on the assumption that it comes in pairs of samples,
     which can be identified by having consecutive ids (odd and even). This is how it is implemented
-    in the WinograndeCloze tasks, but if other tasks use this metric, it might not be the case and
+    in the Winogrande partial-eval tasks, but if other tasks use this metric, it might not be the case and
     require a more general implementation (e.g. storing `item_id` in the `ResultCandidate.context`).
     """
 
@@ -117,7 +118,7 @@ class PartialEvalAccuracy(BaseMetric[Loglikelihood]):
     def __init__(self) -> None:
         self._pending: dict[int, tuple[float, bool]] = {}
 
-    def calculate(self, response: Loglikelihood) -> list[MetricResult]:
+    def calculate(self, response: Loglikelihood, *, judge: BaseLLM | None = None) -> list[MetricResult]:
         item_id = response.result_id // 2  # Each item generates 2 samples, get a unique id for the pair
         logprob = next(iter(response.loglikelihoods.values()))
         is_correct = response.ground_truth == "True"
