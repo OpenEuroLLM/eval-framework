@@ -11,8 +11,7 @@ import wandb
 from tqdm import tqdm
 
 from eval_framework.llm.base import BaseLLM
-from eval_framework.metrics.base import BaseMetric
-from eval_framework.metrics.llm.base import BaseLLMJudgeMetric
+from eval_framework.metrics.base import Metric, MetricsAccumulator
 from eval_framework.metrics.loglikelihood.bpb_variants_common import aggregate_prior_bpb_metrics, select_ground_truth
 from eval_framework.metrics.loglikelihood.bpb_variants_estimators import summarize_all
 from eval_framework.result_processors.base import Result, ResultProcessor
@@ -38,18 +37,22 @@ class EvaluationGenerator:
 
         eval_ = registry()[config.task_name]
         self.metrics = eval_.metrics()
+        metric_ids = [metric.id() for metric in self.metrics]
+        # Metric ids key resume deduplication and aggregation, so they must be unique within a benchmark.
+        assert len(set(metric_ids)) == len(metric_ids), f"duplicate metric ids in {metric_ids}"
         self.task_name = eval_.display_name()
 
     def _results_for(
         self,
-        metric: BaseMetric[Completion | Loglikelihood],
+        metric: Metric[Completion | Loglikelihood],
+        accumulator: MetricsAccumulator[Completion | Loglikelihood],
         response: Completion | Loglikelihood,
         llm_name: str,
         judge: BaseLLM | None,
     ) -> list[Result]:
         """Compute one response's results. Runs in a worker thread, so must not mutate shared state."""
         results: list[Result] = []
-        for metric_result in metric.calculate(response, judge=judge):
+        for metric_result in accumulator.calculate(response, judge=judge):
             if "/" in metric_result.metric_name:
                 metric_name, key = metric_result.metric_name.split("/")
             else:
@@ -60,7 +63,7 @@ class EvaluationGenerator:
                 Result(
                     sample_id=response.sample_id,
                     result_id=response.result_id,
-                    metric_class_name=metric.__class__.__name__,
+                    metric_class_name=metric.id(),
                     metric_name=metric_name,
                     num_fewshot=self.few_shot,
                     key=key,
@@ -98,8 +101,10 @@ class EvaluationGenerator:
         and also over all subjects by averaging over the averages
         dict[metric, dict[subject, dict[sample_id, list[result]]]]
         """
+        metrics = cast(list[Metric[Completion | Loglikelihood]], self.metrics)
+
         llm_judge: BaseLLM | None = None
-        if any(issubclass(metric_class, BaseLLMJudgeMetric) for metric_class in self.metrics):
+        if any(metric.is_judge_metric() for metric in metrics):
             if self.config.llm_judge_class is None:
                 # Mirrors the response generator's fail-fast; needed again here because scoring
                 # can run as its own invocation from saved completions.
@@ -109,19 +114,17 @@ class EvaluationGenerator:
                 )
             llm_judge = self.config.llm_judge().with_retry()
 
-        for metric_class in self.metrics:
-            metric = cast(BaseMetric[Completion | Loglikelihood], metric_class())
-
-            metric.prepare(responses)
+        for metric in metrics:
+            accumulator = metric.accumulator()
+            accumulator.prepare(responses)
             logger.info(f"Starting calculation of {metric.NAME}")
 
             pending = [
                 response
                 for response in responses
-                if f"{response.subject}_{response.result_id}_{metric.__class__.__name__}"
-                not in subject_result_id_existing
+                if f"{response.subject}_{response.result_id}_{metric.id()}" not in subject_result_id_existing
             ]
-            compute = partial(self._results_for, metric, llm_name=llm_name, judge=llm_judge)
+            compute = partial(self._results_for, metric, accumulator, llm_name=llm_name, judge=llm_judge)
             desc = f"Calculating {metric.NAME}"
 
             if metric.MAX_WORKERS > 1:
@@ -303,10 +306,9 @@ class EvaluationGenerator:
             # those cases. We cannot group over only metric_class_name because each metric class can implement
             # multiple metrics with different names.
             current_metric = None
-            # now loop over the self.metrics list and find the metric class that matches the current_metric_class
-            for metric_class in self.metrics:
-                if metric_class.__name__ == current_metric_class:
-                    current_metric = metric_class
+            for metric in self.metrics:
+                if metric.id() == current_metric_class:
+                    current_metric = metric
                     break
             if current_metric is None:
                 raise ValueError(f"Metric {metric_name} not found in metrics list")
@@ -328,10 +330,9 @@ class EvaluationGenerator:
             ["key", "subject", "metric_name", "metric_class_name"]
         ):
             current_metric = None
-            # now loop over the self.metrics list and find the metric class that matches the current_metric_class
-            for metric_class in self.metrics:
-                if metric_class.__name__ == current_metric_class:
-                    current_metric = metric_class
+            for metric in self.metrics:
+                if metric.id() == current_metric_class:
+                    current_metric = metric
                     break
 
             if current_metric is None:

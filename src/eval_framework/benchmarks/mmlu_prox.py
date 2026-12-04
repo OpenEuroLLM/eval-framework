@@ -29,7 +29,7 @@ from eval_framework.composed import ComposedBenchmark
 from eval_framework.contract import Benchmark
 from eval_framework.eval_kind import EvalKind, SampleBody, assemble_messages
 from eval_framework.fewshot import FewShot, FewshotExample, FewShotPolicy, FewShotSplit, FunctionRenderer, NoFewShot
-from eval_framework.metrics.base import BaseMetric
+from eval_framework.metrics.base import Metric
 from eval_framework.metrics.completion.accuracy_completion import AccuracyCompletion
 from eval_framework.metrics.completion.language_checker import GermanCompletionChecker
 from eval_framework.subjects import ListOfSubjects
@@ -438,7 +438,7 @@ class _AnswerColumnCot(EvalKind):
         build_prompt: CotPrompt,
         preamble: InitialPrompt,
         cue: str,
-        metrics: list[type[BaseMetric]],
+        metrics: list[Metric],
     ) -> None:
         self._reader = reader
         self._build_prompt = build_prompt
@@ -447,7 +447,7 @@ class _AnswerColumnCot(EvalKind):
         self._metrics = metrics
 
     @override
-    def metrics(self) -> list[type[BaseMetric]]:
+    def metrics(self) -> list[Metric]:
         return self._metrics
 
     @override
@@ -543,7 +543,7 @@ def mmlu_prox_lilab_de_cot(dataset: DatasetPolicy | None = None) -> Benchmark:
         build_prompt=_cot_body_de,
         preamble=_cot_preamble_de,
         cue=_COT_CUE_DE,
-        metrics=[AccuracyCompletion, GermanCompletionChecker],
+        metrics=[AccuracyCompletion(), GermanCompletionChecker()],
     )
     answer = ExtractFromCompletion(first_match(_COT_ANSWER_RE_DE))
     return _mmlu_prox_cot_benchmark("MMLUProX_LiLab_DE_COT", kind, answer, _cot_fewshot_de(), False, dataset)
@@ -556,7 +556,7 @@ def mmlu_prox_lite_lilab_de_cot(dataset: DatasetPolicy | None = None) -> Benchma
         build_prompt=_cot_body_de,
         preamble=_cot_preamble_de,
         cue=_COT_CUE_DE,
-        metrics=[AccuracyCompletion, GermanCompletionChecker],
+        metrics=[AccuracyCompletion(), GermanCompletionChecker()],
     )
     answer = ExtractFromCompletion(first_match(_COT_ANSWER_RE_DE))
     return _mmlu_prox_cot_benchmark("MMLUProXLite_LiLab_DE_COT", kind, answer, _cot_fewshot_de(), True, dataset)
@@ -579,7 +579,7 @@ def mmlu_prox_lilab_de_cot_v2(dataset: DatasetPolicy | None = None) -> Benchmark
         build_prompt=_cot_body_de_v2,
         preamble=_cot_preamble_de_v2,
         cue="",
-        metrics=[AccuracyCompletion, GermanCompletionChecker],
+        metrics=[AccuracyCompletion(), GermanCompletionChecker()],
     )
     answer = ExtractFromCompletion(last_match(_COT_ANSWER_RE_DE_V2))
     return _mmlu_prox_cot_benchmark("MMLUProX_LiLab_DE_COT_V2", kind, answer, NoFewShot(), False, dataset)
@@ -592,7 +592,7 @@ def mmlu_prox_lite_lilab_de_cot_v2(dataset: DatasetPolicy | None = None) -> Benc
         build_prompt=_cot_body_de_v2,
         preamble=_cot_preamble_de_v2,
         cue="",
-        metrics=[AccuracyCompletion, GermanCompletionChecker],
+        metrics=[AccuracyCompletion(), GermanCompletionChecker()],
     )
     answer = ExtractFromCompletion(last_match(_COT_ANSWER_RE_DE_V2))
     return _mmlu_prox_cot_benchmark("MMLUProXLite_LiLab_DE_COT_V2", kind, answer, NoFewShot(), True, dataset)

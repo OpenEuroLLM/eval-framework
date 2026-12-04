@@ -44,7 +44,7 @@ from eval_framework.tasks.task_style import BPBStyle, ClozeStyle, MCStyle, TaskS
 from template_formatting.formatter import Message
 
 if TYPE_CHECKING:
-    from eval_framework.metrics.base import BaseMetric
+    from eval_framework.metrics.base import Metric
 
 _DATASET_PATH = "allenai/winogrande"
 
@@ -181,8 +181,8 @@ class PartialEval(EvalKind):
     (consecutive ids) and picks the option under which the suffix is likelier."""
 
     @override
-    def metrics(self) -> list[type["BaseMetric"]]:
-        return [PartialEvalAccuracy]
+    def metrics(self) -> list["Metric"]:
+        return [PartialEvalAccuracy()]
 
     @override
     def samples(self, item: dict[str, Any]) -> list[SampleBody]:

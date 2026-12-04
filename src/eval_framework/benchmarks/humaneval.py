@@ -25,7 +25,7 @@ from eval_framework.tasks.task_style import BPBStyle
 from template_formatting.formatter import Message
 
 if TYPE_CHECKING:
-    from eval_framework.metrics.base import BaseMetric
+    from eval_framework.metrics.base import Metric
 
 HUMANEVAL_DATASET_PATH = "openai/openai_humaneval"
 
@@ -105,7 +105,7 @@ def execution(
     id: str,
     *,
     dataset_path: str,
-    metrics: list[type["BaseMetric"]],
+    metrics: list["Metric"],
     build_prompt: ItemText,  # item -> the code prompt
     fewshot_target: ItemText,  # item -> the demonstration solution
     answer: AnswerPolicy | None = None,
@@ -186,7 +186,7 @@ def v2_execution(
     id: str,
     *,
     dataset_path: str,
-    metrics: list[type["BaseMetric"]],
+    metrics: list["Metric"],
     subjects: SubjectsSelector | None = None,
     dataset: DatasetPolicy | None,
 ) -> Benchmark:
@@ -227,7 +227,7 @@ def humaneval_olmes(dataset: DatasetPolicy | None = None) -> Benchmark:
     return execution(
         "HumanEval_OLMES",
         dataset_path=HUMANEVAL_DATASET_PATH,
-        metrics=[CodeCompletionAssertion],
+        metrics=[CodeCompletionAssertion()],
         build_prompt=_olmes_prompt,
         fewshot_target=olmes_target,
         dataset=dataset,
@@ -236,7 +236,7 @@ def humaneval_olmes(dataset: DatasetPolicy | None = None) -> Benchmark:
 
 def humaneval_olmes_v2(dataset: DatasetPolicy | None = None) -> Benchmark:
     return v2_execution(
-        "HumanEval_OLMES_V2", dataset_path=HUMANEVAL_DATASET_PATH, metrics=[CodeCompletionAssertion], dataset=dataset
+        "HumanEval_OLMES_V2", dataset_path=HUMANEVAL_DATASET_PATH, metrics=[CodeCompletionAssertion()], dataset=dataset
     )
 
 

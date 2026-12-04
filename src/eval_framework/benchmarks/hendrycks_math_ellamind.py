@@ -24,7 +24,7 @@ from eval_framework.composed import ComposedBenchmark
 from eval_framework.contract import Benchmark
 from eval_framework.eval_kind import Choice, EvalKind, Generative
 from eval_framework.fewshot import FewShot, FewshotExample, FunctionRenderer, SampleSplit
-from eval_framework.metrics.base import BaseMetric
+from eval_framework.metrics.base import Metric
 from eval_framework.metrics.completion.math_minerva_completion import (
     MathMinervaCompletionDE,
     MathMinervaCompletionFR,
@@ -66,7 +66,7 @@ class MinervaLocale:
     language's ``cot_style`` extractor parses."""
     cot_style: str
     """Key into ``minerva_math_utils.COT_EXTRACTORS``."""
-    metrics: list[type[BaseMetric]]
+    metrics: list[Metric]
     """The strict and relaxed Minerva metrics for ``cot_style``."""
 
     def __post_init__(self) -> None:
@@ -80,14 +80,14 @@ _LOCALES: dict[LanguageCode, MinervaLocale] = {
         solution_cue="Lösung:",
         final_answer_line="Finale Antwort: Die finale Antwort lautet ${answer}$. Ich hoffe, die Antwort ist korrekt.",
         cot_style="minerva_de",
-        metrics=[MathMinervaCompletionDE, MathMinervaCompletionRelaxedDE],
+        metrics=[MathMinervaCompletionDE(), MathMinervaCompletionRelaxedDE()],
     ),
     "FR": MinervaLocale(
         problem_prefix="Problème :",
         solution_cue="Solution :",
         final_answer_line="Réponse finale : La réponse finale est ${answer}$. J'espère que la réponse est correcte.",
         cot_style="minerva_fr",
-        metrics=[MathMinervaCompletionFR, MathMinervaCompletionRelaxedFR],
+        metrics=[MathMinervaCompletionFR(), MathMinervaCompletionRelaxedFR()],
     ),
 }
 
