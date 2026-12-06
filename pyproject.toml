@@ -1,6 +1,6 @@
 [project]
 name = "eval-framework"
-version = "0.32.1"
+version = "0.32.2"
 description = "Evaluation Framework"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -21,7 +21,7 @@ classifiers = [
 ]
 dependencies = [
   "pyyaml>=6.0.4,<7",
-  "xmltodict>=1.0.4,<1.1",
+  "xmltodict>=1.0.5,<1.1",
   "pydantic>=2.14.4,<3",
   "datasets>=5.2.0,<6",
   "pycountry>=26.2.16,<27",
@@ -34,15 +34,15 @@ dependencies = [
   "llm-sandbox[docker]==0.3.46",
   "jsonlines>=4,<5",
   "lxml>=6.2.1,<7",
-  "wandb>=0.31.2,<1",
+  "wandb>=0.31.3,<1",
   "numpy>=2.5.5",
   # is a dependency of sympy, but not explicitly listed in the requirements.txt
   # https://github.com/sympy/sympy/blob/0204fa34e8f6f6f8ccb4de01209be9a2345c9d6e/doc/src/contributing/dependencies.md?plain=1#L125
   "antlr4-python3-runtime==4.11.0",
   "scipy>=1.18.1,<2",  # required for the aggregation of pass@k metrics
-  "openai>=3.62.0,<4",
+  "openai>=3.62.2,<4",
   "tiktoken>=0.14.0,<1",
-  "transformers[chat-template]>=5.25.0,<6",
+  "transformers[chat-template]>=5.25.1,<6",
 ]
 
 [project.urls]
@@ -63,7 +63,7 @@ dev = [
   "types-requests>=2.33.0.20261030,<3",
   "plotly>=7.2.0,<8",
   "ruff>=0.17.6",
-  "pip-licenses>=5.5.5",
+  "pip-licenses>=6.0.0",
 ]
 docs = [
   "sphinx>=8.2.3,<9",
