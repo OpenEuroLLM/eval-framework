@@ -19,7 +19,7 @@ and first-party/internal packages are excluded.
 | `lxml` | `>=6.2.1,<7` |
 | `nltk` | `>=3.10.4,<4` |
 | `numpy` | `>=2.5.5` |
-| `openai` | `>=3.63.0,<4` |
+| `openai` | `>=3.66.0,<4` |
 | `pycountry` | `>=26.2.16,<27` |
 | `pydantic` | `>=2.14.4,<3` |
 | `python-dotenv` | `>=1.2.4,<2` |
@@ -27,9 +27,9 @@ and first-party/internal packages are excluded.
 | `scipy` | `>=1.18.1,<2` |
 | `sympy` | `>=1.14.0,<2` |
 | `tiktoken` | `>=0.14.0,<1` |
-| `transformers` | `>=5.26.0,<6` |
+| `transformers` | `>=5.27.0,<6` |
 | `wandb` | `>=0.31.3,<1` |
-| `xmltodict` | `>=1.0.5,<1.1` |
+| `xmltodict` | `>=1.0.6,<1.1` |
 
 ## Transitive
 
@@ -48,14 +48,14 @@ and first-party/internal packages are excluded.
 | `defusedxml` | `0.7.1` |
 | `dill` | `0.4.1` |
 | `distro` | `1.9.0` |
-| `filelock` | `4.3.3` |
+| `filelock` | `4.4.2` |
 | `fsspec` | `2026.9.0` |
 | `h11` | `0.16.0` |
-| `hf-xet` | `1.8.0` |
+| `hf-xet` | `1.8.2` |
 | `httpcore` | `1.0.9` |
-| `httpcore2` | `2.18.0` |
+| `httpcore2` | `2.18.1` |
 | `httpx` | `0.29.0` |
-| `httpx2` | `2.18.0` |
+| `httpx2` | `2.18.1` |
 | `httpx2-jsfetch` | `1.0` |
 | `huggingface-hub` | `2.6.0` |
 | `idna` | `3.21` |
@@ -73,13 +73,13 @@ and first-party/internal packages are excluded.
 | `opentelemetry-semantic-conventions` | `0.67b1` |
 | `packaging` | `26.4` |
 | `pandas` | `3.1.2` |
-| `platformdirs` | `4.14.9` |
-| `protobuf` | `7.36.2` |
+| `platformdirs` | `4.14.10` |
+| `protobuf` | `7.37.0` |
 | `pyarrow` | `26.0.1` |
 | `pydantic-core` | `2.50.5` |
 | `pygments` | `2.21.0` |
 | `python-dateutil` | `4.0.0` |
-| `regex` | `2026.12.6` |
+| `regex` | `2026.12.8` |
 | `requests` | `2.34.2` |
 | `rich` | `15.0.0` |
 | `safetensors` | `0.8.0` |
