@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -19,14 +18,6 @@ class MetricResult(BaseModel):
     error: Error | None = None
 
 
-class classproperty:
-    def __init__(self, method: Any) -> None:
-        self.method = method
-
-    def __get__(self, instance: Any, cls: Any) -> Any:
-        return self.method(cls)
-
-
 class MetricsAccumulator[Response](ABC):
     """The scoring half of a metric for one run: ``prepare`` once over the run's responses, then
     ``calculate`` per response. ``Metric.accumulator`` creates one per run, so any state it keeps
@@ -36,7 +27,6 @@ class MetricsAccumulator[Response](ABC):
     def calculate(self, response: Response, *, judge: BaseLLM | None = None) -> list[MetricResult]:
         """Score one response. ``judge`` is the run's LLM judge, or ``None`` in a run configured
         without one. Metrics that score without a judge ignore it."""
-        raise NotImplementedError
 
     def prepare(self, responses: list[Response]) -> None:
         """Prepare before calculating per-response results.
@@ -49,7 +39,6 @@ class Metric[Response](ABC):
     state may subclass both and return itself."""
 
     NAME: str
-    KEYS: list[str] | None = None
     # The aggregator determines how to aggregate the results of a metric for a single
     # sample over multiple runs (LLM calls). We default to averaging and thus making
     # macro averaging the overall computation default.
@@ -58,21 +47,15 @@ class Metric[Response](ABC):
     # which is main-thread-only and a single process-wide timer.
     MAX_WORKERS: int = 1
 
-    @classproperty
-    def NAMES(cls) -> list[str]:
-        if cls.KEYS is None:
-            return [cls.NAME]
-        return [f"{cls.NAME}/{k}" for k in cls.KEYS]
-
+    @abstractmethod
     def names(self) -> list[tuple[str, str | None]]:
         """The ``(metric_name, key)`` pairs ``calculate`` can emit, as persisted in result rows —
         for consumers that must predict a metric's emissions without running it.
         """
-        pairs: list[tuple[str, str | None]] = []
-        for name in self.NAMES:
-            metric_name, _, key = name.partition("/")
-            pairs.append((metric_name, key or None))
-        return pairs
+
+    def display_name(self) -> str:
+        """Display name used for logging in the progressbar and mentioned in the result metadata."""
+        return self.NAME
 
     def id(self) -> str:
         """Identifies this metric in persisted results: resume deduplication, aggregator dispatch,
@@ -82,7 +65,6 @@ class Metric[Response](ABC):
     @abstractmethod
     def accumulator(self) -> MetricsAccumulator[Response]:
         """The accumulator scoring this metric for one run."""
-        raise NotImplementedError
 
     def is_judge_metric(self) -> bool:
         """Whether ``calculate`` scores with the run's LLM judge. We use this to decide wether to
