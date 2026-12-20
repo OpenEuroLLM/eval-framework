@@ -1,5 +1,8 @@
+import math
 import threading
 import time
+from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -358,10 +361,14 @@ def test_aggregate_results(tmp_path: Path) -> None:
     ]
 
     results = []
+    rows_of_cell: Counter[tuple[str, str, str | None]] = Counter()
     for subject, metric_name, key, value, error in responses:
+        # As in a real run, the n-th row of a (subject, metric, key) cell scores the n-th sample of the subject.
+        sample_id = rows_of_cell[subject, metric_name, key]
+        rows_of_cell[subject, metric_name, key] += 1
         results.append(
             Result(
-                sample_id=0,
+                sample_id=sample_id,
                 result_id=0,
                 metric_name=metric_name,
                 num_fewshot=0,
@@ -411,24 +418,29 @@ def test_aggregate_results(tmp_path: Path) -> None:
             "ErrorFreeRatio metric3": 1.0,
             "ErrorFreeRatio metric3 - subject1": 1.0,
             "ErrorFreeRatio metric3 - subject2": 1.0,
-            "StdErr metric1 - key1": 0.8660254037844386,
+            # subject2 has one value per key and borrows the variance of subject1: 3 for key1, 0.5 for key2
+            "StdErr metric1 - key1": math.sqrt(3 / 3 + 3 / 1) / 2,
             "NumSamples metric1 - key1": 4,
-            "StdErr metric1 - key2": 0.3535533905932738,
-            "NumSamples metric1 - key2": 4,
-            "StdErr metric1 - subject1": 0.4978909578906802,
-            "NumSamples metric1 - subject1": 6,
+            "StdErr metric1 - key2": math.sqrt(0.5 / 2 + 0.5 / 1) / 2,
+            "NumSamples metric1 - key2": 3,
+            # subject1 has 3 samples, and the last has no key2 value. Each row counts by its distance from the mean of
+            # its cell (3 for key1, 1 for key2), and the 2 rows of key2 carry the weight of 3 samples, 1.5 each:
+            # 2 - 0.75, -1 + 0.75 and -1 have variance 21 / 16.
+            "StdErr metric1 - subject1": math.sqrt(21 / 16 / 3) / 2,
+            "NumSamples metric1 - subject1": 3,
             "StdErr metric1 - subject2": float(
                 "nan"
             ),  # NaN appear, cannot compute the std of only one value (division by N-1)
-            "NumSamples metric1 - subject2": 2,
-            "StdErr metric1": float("nan"),
-            "NumSamples metric1": 16,
+            "NumSamples metric1 - subject2": 1,
+            # subject2 has one sample and borrows the variance 21 / 16 of subject1
+            "StdErr metric1": math.sqrt(21 / 16 / 3 + 21 / 16 / 1) / 4,
+            "NumSamples metric1": 4,
             "StdErr metric2 - subject1": 0,
             "NumSamples metric2 - subject1": 2,
             "StdErr metric2 - subject2": float("nan"),
-            "NumSamples metric2 - subject2": 1,
-            "StdErr metric2": float("nan"),
-            "NumSamples metric2": 3,
+            "NumSamples metric2 - subject2": 0,
+            "StdErr metric2": 0,  # subject2 has no value: `Average metric2` is the mean of subject1 alone
+            "NumSamples metric2": 2,
             "StdErr metric3 - subject1": float("nan"),
             "NumSamples metric3 - subject1": 1,
             "StdErr metric3 - subject2": float("nan"),
@@ -438,6 +450,180 @@ def test_aggregate_results(tmp_path: Path) -> None:
         },
         nan_ok=True,
     )
+
+
+def _aggregate_metric(tmp_path: Path, rows: Sequence[tuple[str, str | None, int, float]]) -> dict[str, float | None]:
+    """Aggregate rows of (subject, key, sample_id, value) that all belong to one metric named "m"."""
+    config = EvalConfig(output_dir=tmp_path, task_name="HumanEval_OLMES", llm_class=MockLLM)
+    evaluator = EvaluationGenerator(config, ResultsFileProcessor(tmp_path))
+    results = [
+        Result(
+            sample_id=sample_id,
+            result_id=result_id,
+            metric_name="m",
+            num_fewshot=0,
+            key=key,
+            subject=subject,
+            llm_name="llm_name",
+            task_name="task_name",
+            metric_class_name="m",
+            value=value,
+            higher_is_better=True,
+        )
+        for result_id, (subject, key, sample_id, value) in enumerate(rows)
+    ]
+    return evaluator._aggregate_results(results)
+
+
+# The StdErr tests below share one building block, so every expected value can be checked by hand:
+# a subject whose two samples score 0 and 2 has mean 1 and variance 2, so the variance of its mean is 2 / 2 = 1.
+ZERO_AND_TWO = ((0, 0.0), (1, 2.0))
+
+
+@pytest.mark.parametrize("num_subjects", [1, 2, 4])
+def test_std_err_shrinks_with_the_number_of_subjects(tmp_path: Path, num_subjects: int) -> None:
+    """`Average` is the mean of S subject means, each with variance 1: StdErr = sqrt(S) / S."""
+    rows = [(f"subject{s}", None, sample_id, value) for s in range(num_subjects) for sample_id, value in ZERO_AND_TWO]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(1 / math.sqrt(num_subjects))
+
+
+def test_std_err_with_subjects_of_different_size(tmp_path: Path) -> None:
+    """Subject b scores (0, 2, 0, 2): variance 4/3 over 4 samples, so the variance of its mean is 1/3."""
+    rows = [("a", None, sample_id, value) for sample_id, value in ZERO_AND_TWO]
+    rows += [("b", None, sample_id, value) for sample_id, value in enumerate([0.0, 2.0, 0.0, 2.0])]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(1 + 1 / 3) / 2)
+
+
+def test_num_samples_counts_each_sample_once(tmp_path: Path) -> None:
+    """Two subjects with two samples each are 4 samples, although their two keys make 8 rows."""
+    rows = [
+        (subject, key, sample_id, value)
+        for subject in ("a", "b")
+        for key in ("k1", "k2")
+        for sample_id, value in ZERO_AND_TWO
+    ]
+    aggregated = _aggregate_metric(tmp_path, rows)
+
+    assert aggregated["NumSamples m"] == 4
+    assert aggregated["NumSamples m - k1"] == 4
+    assert aggregated["NumSamples m - a"] == 2
+
+
+def test_std_err_survives_a_subject_with_one_sample(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """One value has no variance of its own, so subject b borrows the variance 2 of subject a.
+
+    Variance of the mean: 2 / 2 for a, 2 / 1 for b. StdErr = sqrt(1 + 2) / 2. A warning says that b borrowed.
+    """
+    rows = [("a", None, sample_id, value) for sample_id, value in ZERO_AND_TWO] + [("b", None, 0, 1.0)]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(3) / 2)
+    assert "1 of 2 subjects have a single sample" in caplog.text
+
+
+def test_std_err_borrows_the_pooled_variance(tmp_path: Path) -> None:
+    """The borrowed variance weights each subject by its samples minus one: (1 * 2 + 3 * 4/3) / 4 = 1.5.
+
+    Subject a has variance 2 over 2 samples, b has 4/3 over 4, and c has one sample. A plain mean of 2 and 4/3
+    would give 5/3. Variance of the mean: 2 / 2 for a, (4/3) / 4 for b, 1.5 / 1 for c.
+    """
+    rows = [("a", None, sample_id, value) for sample_id, value in ZERO_AND_TWO]
+    rows += [("b", None, sample_id, value) for sample_id, value in enumerate([0.0, 2.0, 0.0, 2.0])]
+    rows += [("c", None, 0, 1.0)]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(1 + 1 / 3 + 1.5) / 3)
+
+
+def test_std_err_is_nan_when_no_subject_has_two_samples(tmp_path: Path) -> None:
+    """Without two samples in any subject there is no variance to borrow."""
+    rows = [("a", None, 0, 0.0), ("b", None, 0, 2.0)]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(float("nan"), nan_ok=True)
+
+
+def test_std_err_is_nan_when_the_average_is_infinite(tmp_path: Path) -> None:
+    """An infinite value has no finite variance; it must not be replaced by a borrowed one."""
+    rows = [("a", None, 0, 0.0), ("a", None, 1, math.inf)] + [("b", None, i, v) for i, v in ZERO_AND_TWO]
+    aggregated = _aggregate_metric(tmp_path, rows)
+
+    assert aggregated["Average m"] == math.inf
+    assert aggregated["StdErr m"] == pytest.approx(float("nan"), nan_ok=True)
+
+
+# Rows that share a subject and a sample_id come from one sample and move together.
+
+
+@pytest.mark.parametrize(
+    "copies", [2, 3], ids=["BitsPerByte emitted by two metric classes (#1337)", "three repeats of each sample"]
+)
+def test_std_err_ignores_copies_of_a_sample(tmp_path: Path, copies: int) -> None:
+    """Scoring a sample several times adds rows, not samples: StdErr stays sqrt(2) / 2 as for two subjects."""
+    rows = [
+        (subject, None, sample_id, value)
+        for subject in ("a", "b")
+        for sample_id, value in ZERO_AND_TWO
+        for _ in range(copies)
+    ]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(2) / 2)
+
+
+def test_std_err_ignores_a_key_that_repeats_another(tmp_path: Path) -> None:
+    """A second key with the same values says nothing new: StdErr stays sqrt(3) / 3 as for three subjects.
+
+    Three subjects, because with two keys and two subjects the old formula is right by accident.
+    """
+    rows = [
+        (subject, key, sample_id, value)
+        for subject in ("a", "b", "c")
+        for key in ("k1", "k2")
+        for sample_id, value in ZERO_AND_TWO
+    ]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(3) / 3)
+
+
+@pytest.mark.parametrize("subjects", [("a",), ("a", "b")], ids=["one subject", "two subjects"])
+def test_std_err_of_one_hot_keys_is_zero(tmp_path: Path, subjects: tuple[str, ...]) -> None:
+    """Each sample is 1 on exactly one key (like FinishReason), so `Average` is 1/3 whatever the model does."""
+    keys = ("stop", "length", "repetition")
+    rows = [
+        (subject, key, sample_id, float(key == keys[sample_id % 2]))
+        for subject in subjects
+        for sample_id in range(3)
+        for key in keys
+    ]
+    aggregated = _aggregate_metric(tmp_path, rows)
+
+    assert aggregated["Average m"] == pytest.approx(1 / 3)
+    assert aggregated["StdErr m"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_std_err_when_a_sample_lacks_a_row(tmp_path: Path) -> None:
+    """Each key is constant (0 and 10), so `Average` is 5 whatever is sampled: StdErr 0.
+
+    Sample 2 lost its k2 row to a scoring error, so its rows average to 0 and those of the others to 5.
+    That gap is the difference between the keys, not noise between samples.
+    """
+    rows = [("a", "k1", sample_id, 0.0) for sample_id in range(3)]
+    rows += [("a", "k2", sample_id, 10.0) for sample_id in range(2)]
+    aggregated = _aggregate_metric(tmp_path, rows)
+
+    assert aggregated["Average m"] == pytest.approx(5.0)
+    assert aggregated["StdErr m"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_std_err_when_a_key_lacks_rows(tmp_path: Path) -> None:
+    """k2 repeats k1 but has only the first two of four samples, so these two weigh three times the others.
+
+    `Average` = ((x0 + x1 + x2 + x3) / 4 + (x0 + x1) / 2) / 2 = 3/8 * (x0 + x1) + 1/8 * (x2 + x3).
+    With the variance 4/3 of the scores (0, 2, 0, 2), its variance is (2 * 9/64 + 2 * 1/64) * 4/3 = 5/12.
+    """
+    rows = [("a", "k1", sample_id, value) for sample_id, value in enumerate([0.0, 2.0, 0.0, 2.0])]
+    rows += [("a", "k2", sample_id, value) for sample_id, value in ZERO_AND_TWO]
+
+    assert _aggregate_metric(tmp_path, rows)["StdErr m"] == pytest.approx(math.sqrt(5 / 12))
 
 
 def test_aggregate_results_with_aggregators(tmp_path: Path) -> None:
