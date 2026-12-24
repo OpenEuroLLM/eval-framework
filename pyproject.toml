@@ -1,6 +1,6 @@
 [project]
 name = "eval-framework"
-version = "0.37.1"
+version = "0.37.2"
 description = "Evaluation Framework"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -34,7 +34,7 @@ dependencies = [
   "llm-sandbox[docker]==0.3.46",
   "jsonlines>=4,<5",
   "lxml>=6.2.1,<7",
-  "wandb>=0.31.3,<1",
+  "wandb>=0.32.0,<1",
   "numpy>=2.5.5",
   # is a dependency of sympy, but not explicitly listed in the requirements.txt
   # https://github.com/sympy/sympy/blob/0204fa34e8f6f6f8ccb4de01209be9a2345c9d6e/doc/src/contributing/dependencies.md?plain=1#L125
@@ -58,7 +58,7 @@ dev = [
   "pytest-mock>=3.17.0",
   "pytest-xdist>=3.9.0,<4",
   "pytest-sugar>1.1,<2",
-  "types-pyyaml>=6.0.12.20261217,<7",
+  "types-pyyaml>=6.0.12.20261220,<7",
   "types-python-dateutil>=2.9.0.20261218,<3",
   "types-requests>=2.33.0.20261030,<3",
   "plotly>=7.2.0,<8",
@@ -68,15 +68,15 @@ dev = [
   "pip-licenses>=6.0.1,!=6.0.2",
 ]
 docs = [
-  "sphinx>=8.2.3,<9",
+  "sphinx>=9.1.0,<10",
   "furo>=2025.12.19",
-  "sphinx-autodoc-typehints>=2.5.0",
+  "sphinx-autodoc-typehints>=3.17.13",
   "myst-parser>=5.2.1,<6",
   "pallets-sphinx-themes>=2.5.0",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.17,<0.13.18"]
+requires = ["uv_build>=0.14.0,<0.14.1"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
