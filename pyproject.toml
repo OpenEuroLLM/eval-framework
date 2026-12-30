@@ -1,6 +1,6 @@
 [project]
 name = "eval-framework"
-version = "0.37.4"
+version = "0.37.5"
 description = "Evaluation Framework"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -26,7 +26,7 @@ dependencies = [
   "datasets>=5.2.0,<6",
   "pycountry>=26.2.16,<27",
   "nltk>=3.10.4,<4",
-  "python-dotenv>=1.2.4,<2",
+  "python-dotenv>=1.2.5,<2",
   "lingua-language-detector>=2.2.0,<3",
   "google-crc32c>=1.9.1,<2",
   "langdetect>=1.0.9,<2", # required by the original ifeval implementation
@@ -58,7 +58,7 @@ dev = [
   "pytest-mock>=3.17.0",
   "pytest-xdist>=3.9.0,<4",
   "pytest-sugar>1.1,<2",
-  "types-pyyaml>=6.0.12.20261223,<7",
+  "types-pyyaml>=6.0.12.20261226,<7",
   "types-python-dateutil>=2.9.0.20261223,<3",
   "types-requests>=2.33.0.20261030,<3",
   "plotly>=7.3.0,<8",
